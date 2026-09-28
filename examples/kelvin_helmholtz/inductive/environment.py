@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import ClassVar
 
 import gymnasium as gym
 import numpy as np
@@ -12,7 +13,7 @@ from bout_control.exceptions import BoutControlError
 class InductiveKHEnv(gym.Env):
     """Gymnasium environment for localized current control in inductive MHD."""
 
-    metadata = {"render_modes": []}
+    metadata: ClassVar[dict[str, list[str]]] = {"render_modes": []}
 
     def __init__(
         self,

@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-from collections import deque
-from pathlib import Path
 import os
 import queue
 import shutil
 import signal
 import subprocess
 import threading
-from typing import Iterable, Mapping, Sequence
+from collections import deque
+from collections.abc import Iterable, Mapping, Sequence
+from pathlib import Path
 
 import numpy as np
 
@@ -164,7 +164,7 @@ class BoutProcess:
                 process.wait()
         self.process = None
 
-    def __enter__(self) -> "BoutProcess":
+    def __enter__(self) -> BoutProcess:  # noqa: PYI034
         self.start()
         return self
 

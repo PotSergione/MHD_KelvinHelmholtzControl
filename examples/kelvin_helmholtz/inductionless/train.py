@@ -3,11 +3,10 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from environment import InductionlessKHEnv
 from stable_baselines3 import PPO
 from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import SubprocVecEnv
-
-from environment import InductionlessKHEnv
 
 
 def build_parser() -> argparse.ArgumentParser:

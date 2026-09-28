@@ -3,10 +3,9 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from stable_baselines3 import PPO
-
 from environment import InductionlessKHEnv
 from pid import PID
+from stable_baselines3 import PPO
 
 
 def main(argv: list[str] | None = None) -> int:

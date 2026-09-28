@@ -4,13 +4,12 @@ import argparse
 from pathlib import Path
 
 import torch as th
-from torch import nn
+from environment import InductiveKHEnv
 from stable_baselines3 import PPO
 from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.torch_layers import BaseFeaturesExtractor
 from stable_baselines3.common.vec_env import SubprocVecEnv
-
-from environment import InductiveKHEnv
+from torch import nn
 
 
 class KHFeatureExtractor(BaseFeaturesExtractor):

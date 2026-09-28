@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 
@@ -27,7 +27,7 @@ if gym is not None:
         criteria, and observation preprocessing.
         """
 
-        metadata = {"render_modes": []}
+        metadata: ClassVar[dict[str, list[str]]] = {"render_modes": []}
 
         def __init__(
             self,

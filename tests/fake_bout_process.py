@@ -4,9 +4,9 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from array import array
 from pathlib import Path
-import sys
 
 
 def main() -> int:
