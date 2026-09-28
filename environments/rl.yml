@@ -1,0 +1,12 @@
+name: bout-control-rl
+channels:
+  - conda-forge
+dependencies:
+  - python>=3.10
+  - numpy>=1.24
+  - pytorch>=2.5
+  - pip
+  - pip:
+      - gymnasium>=1.0
+      - stable-baselines3>=2.6
+      - -e .

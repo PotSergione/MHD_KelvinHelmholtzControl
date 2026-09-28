@@ -1,0 +1,96 @@
+# settings used by the core code
+
+nout = 1000    # number of time-steps
+timestep = 0.01  # time between outputs [1/wci]
+
+MYG = 0      # No y derivatives, so no guard cells needed in y
+#ZMAX = mesh:Lz/(2*pi)
+
+Rcoil = 2.5 # Radial location of coils [m]
+Zcoil1 = 1.75  # Height of coil1 [m]
+Zcoil2 = -0.75  # Height of coil2 [m]
+Bcentre = 1  # Vertical magnetic field at centre [T]
+mu0 = 4e-7*pi ## mu0
+Icoil = Bcentre * Rcoil * (5/4)^1.5 / mu0 # current times turns in each coil
+
+[mesh]
+Lx = 1
+Lz = 1
+
+nx = 128
+nz = 64
+ny = 1
+
+dx = Lx/nx     # Grid spacing [rho_s]
+dz = Lz/nz
+
+xpos = Lx*x 
+zpos = Lz*z/(2*pi)
+
+
+##################################################
+# derivative methods
+
+[mesh:ddx]
+
+first = C2
+second = C2
+upwind = W3
+
+[mesh:ddy]
+
+first = C2
+second = C2
+upwind = W3
+
+[mesh:ddz]
+
+first = FFT
+second = FFT
+upwind = W3
+
+###################################################
+# Time-integration solver
+
+[solver]
+
+atol = 1e-10  # absolute tolerance
+rtol = 1e-05   # relative tolerance
+mxstep = 10000  # Maximum internal steps per output
+type = rk4
+
+#adams-bashforth
+#arkode
+#beuler
+#cvode
+#euler
+#ida
+#imexbdf2
+#petsc
+#power
+#pvode
+#rk3ssp
+#rk4
+#rkgeneric
+#splitrk
+#snes
+
+###################################################
+[all]
+bndry_all = neumann(0.0) # Zero-gradient on all boundaries
+
+##################################################
+# general settings for the model
+
+[mhd]
+psiext =  Icoil * (coil_greens(Rcoil, Zcoil1, mesh:xpos, mesh:zpos) + coil_greens(Rcoil, Zcoil2, mesh:xpos, mesh:zpos))
+
+[omega] 
+delta = 0.05
+epsilon = 0.0061803342794599465
+W = 1
+x0 = 0.4151646575534683
+phase = 3.6252213884240874
+bndry_all = dirichlet(0.0)
+va = 1.0
+function = va/(delta*(cosh((x-x0)/delta)^2)) + delta*sqrt(2*pi)*epsilon*cos(W*(z - phase))*gauss((x-x0), 0.5*sqrt(delta))

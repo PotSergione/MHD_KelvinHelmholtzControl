@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bout-control"
+version = "0.1.0"
+description = "A reusable Python control interface for MPI-backed BOUT++ simulations"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {file = "LICENSE"}
+dependencies = ["numpy>=1.24"]
+
+[project.optional-dependencies]
+rl = [
+  "gymnasium>=1.0",
+  "stable-baselines3>=2.6",
+  "torch>=2.5",
+]
+stability = [
+  "dedalus>=3",
+  "matplotlib>=3.8",
+  "pandas>=2.1",
+  "scipy>=1.11",
+]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+bout-control-run = "bout_control.cli:main"
+kh-stability-inductionless = "bout_control.stability.inductionless:main"
+kh-stability-inductive = "bout_control.stability.inductive:main"
+kh-stability-plot = "bout_control.stability.plot:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"

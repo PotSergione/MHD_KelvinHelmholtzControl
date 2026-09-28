@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.benchmarks/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+.venv/
+
+# Native builds
+build/
+dist/
+cmake-build-*/
+CMakeCache.txt
+CMakeFiles/
+Makefile
+*.o
+*.so
+
+# Runtime products
+runs/
+outputs/
+checkpoints/
+models/
+logs/
+MHDControlLog/
+*.dmp.*
+BOUT.log.*
+*.nc
+*.bin
+*.tmp
+slurm-*.out
+
+# Editors and operating systems
+.DS_Store
+.idea/
+.vscode/

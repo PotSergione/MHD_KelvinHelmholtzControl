@@ -1,0 +1,25 @@
+nout = 60
+timestep = 0.01
+MYG = 0
+
+[mesh]
+nx = 16
+ny = 1
+nz = 16
+
+[mesh:ddx]
+first = C2
+second = C2
+
+[mesh:ddz]
+first = FFT
+second = FFT
+
+[solver]
+type = rk4
+atol = 1e-10
+rtol = 1e-6
+
+[u]
+bndry_all = dirichlet(0.0)
+function = sin(pi*x) * cos(z)

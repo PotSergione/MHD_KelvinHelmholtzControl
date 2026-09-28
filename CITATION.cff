@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "Please cite the associated paper when using this software."
+title: "BOUT-Control"
+type: software
+authors:
+  - name: "Authors of the associated paper"
+version: 0.1.0
+date-released: 2026-09-28
+preferred-citation:
+  type: article
+  title: "Reinforcement Learning Control of the Kelvin-Helmholtz Instability Across Inductionless and Inductive MHD Regimes"
+  authors:
+    - name: "Authors of the associated paper"
+  year: 2026
