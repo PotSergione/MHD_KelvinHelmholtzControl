@@ -11,6 +11,8 @@
 #include <random>
 #include <vector>
 #include <fstream>
+#include <iomanip>
+#include <limits>
 
 #include <cstdlib>
 #include <filesystem>
@@ -117,6 +119,8 @@ private:
     BoutReal last_update_time = -1.0;
 
     std::unique_ptr<Laplacian> phiSolver;
+    std::ofstream control_trace;
+    bool record_evaluation = false;
 
 protected:
   int init(bool UNUSED(restarting)) {
@@ -129,6 +133,14 @@ protected:
     /****************** Reading options *****************/
     // Get the options
     auto& options = Options::root();
+
+    record_evaluation = options["evaluation"]["record"].withDefault(false);
+    if (record_evaluation && BoutComm::rank() == 0) {
+      control_trace.exceptions(std::ios::failbit | std::ios::badbit);
+      control_trace.open(output_dir + "/applied_control.csv");
+      control_trace << "output_step,time,applied_amplitude\n"
+                    << std::setprecision(std::numeric_limits<BoutReal>::max_digits10);
+    }
 
     /****************** Dimensional Numbers *****************/
     Re            = 1000; //delta * V0 / viscosity;
@@ -209,13 +221,26 @@ protected:
   }
 
   int outputMonitor(BoutReal simtime, int iter, int NOUT) {
-      if (iter != 0 && iter % 10 != 0) return 0;
+      if (control_trace.is_open()) {
+          const BoutReal applied_amplitude = m * simtime + q;
+          control_trace << iter << ',' << simtime << ',' << applied_amplitude << std::endl;
+      }
+      const bool final_sample = record_evaluation && iter + 1 == NOUT;
+      if (iter % 10 != 0 && !final_sample) return 0;
 
       const int rank = BoutComm::rank();
       MPI_Barrier(BoutComm::get());
 
       dataSaver();
       MPI_Barrier(BoutComm::get());
+
+      if (final_sample) {
+          if (rank == 0) {
+              output.write("\nBOUT_CONTROL_READY step={} time={:.17g} final=1\n", iter, simtime);
+              std::cout.flush();
+          }
+          return 0;
+      }
 
       if (rank == 0) {
           output.write("\nOutput monitor, time = {:e}, step {:d} of {:d} INPUT\n", simtime, iter, NOUT);

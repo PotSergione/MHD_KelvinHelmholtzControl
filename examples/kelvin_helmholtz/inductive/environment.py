@@ -7,6 +7,7 @@ import gymnasium as gym
 import numpy as np
 
 from bout_control import BoutProcess, ObservationSpec, prepare_run_directory, update_bout_options
+from bout_control.evaluation import SCALAR_OUTPUT_OPTIONS, termination_reason
 from bout_control.exceptions import BoutControlError
 
 
@@ -28,6 +29,7 @@ class InductiveKHEnv(gym.Env):
         environment_index: int = 0,
         timeout: float = 120.0,
         max_steps: int = 10,
+        record_evaluation: bool = False,
     ) -> None:
         super().__init__()
         self.executable = Path(executable)
@@ -40,6 +42,7 @@ class InductiveKHEnv(gym.Env):
         self.environment_index = environment_index
         self.timeout = timeout
         self.max_steps = max_steps
+        self.record_evaluation = record_evaluation
         self.positions = np.array([0.4, 0.5, 0.6])
         self.observation_space = gym.spaces.Box(
             low=0.0, high=1.0, shape=(1, 12, 16), dtype=np.float32
@@ -51,6 +54,8 @@ class InductiveKHEnv(gym.Env):
         self.probes_z = np.linspace(0, int(64 * scale_z), 16, endpoint=False).astype(int)
         self.index = np.ix_(self.probes_x, self.probes_z)
         self.simulator: BoutProcess | None = None
+        self.run_directory: Path | None = None
+        self.run_parameters: dict[str, object] = {}
         self.steps = 0
         self.previous_position = 0.5
         self.previous_amplitude: float | None = None
@@ -72,20 +77,27 @@ class InductiveKHEnv(gym.Env):
             else float(self.positions[self.environment_index % len(self.positions)])
         )
         phase = float(self.np_random.uniform(np.pi / 2, 3 * np.pi / 2))
+        initial_conditions = {
+            "delta": 0.05, "epsilon": 0.005, "phase": phase, "x0": shear_position, "va": 1.0
+        }
+        grid = {"nx": self.grid[0], "nz": self.grid[1]}
+        mhd = {"Re": 1000, "Rem": 100, "Al": 3.0, "x_position": shear_position}
+        self.run_parameters = {
+            "grid": grid,
+            "Re": mhd["Re"],
+            "Re_m": mhd["Rem"],
+            "alfven_squared": mhd["Al"],
+            "initial_conditions": {**initial_conditions, "ba": 0.0},
+        }
         update_bout_options(
             self.run_directory / "BOUT.inp",
             {
-                "mesh": {"nx": self.grid[0], "nz": self.grid[1]},
+                "mesh": grid,
                 "solver": {"type": "pvode"},
-                "mhd": {"Re": 1000, "Rem": 100, "Al": 3.0, "x_position": shear_position},
-                "omega": {
-                    "delta": 0.05,
-                    "epsilon": 0.005,
-                    "phase": phase,
-                    "x0": shear_position,
-                    "va": 1.0,
-                },
+                "mhd": mhd,
+                "omega": initial_conditions,
                 "Apar": {"ba": 0.0, "x0": shear_position},
+                **(SCALAR_OUTPUT_OPTIONS if self.record_evaluation else {}),
             },
         )
         specs = [
@@ -131,24 +143,30 @@ class InductiveKHEnv(gym.Env):
         indices = np.asarray(action, dtype=int).reshape(2)
         position = float(self.positions[indices[0]])
         intensity = int(indices[1])
-        try:
-            raw = self.simulator.step([intensity, position])
-        except BoutControlError as error:
-            observation = np.zeros(self.observation_space.shape, dtype=np.float32)
-            return observation, -1.0, False, True, {"error": str(error)}
-        observation, amplitude = self._observation(raw)
-        reward = self._reward(amplitude, position, intensity)
-        self.steps += 1
-        failed = not np.isfinite(observation).all() or amplitude >= 1000
-        terminated = failed
-        truncated = self.steps >= self.max_steps and not failed
         info = {
-            "amplitude": amplitude,
-            "shear_position": self.shear_position,
             "current_position": position,
             "intensity": intensity,
             "position_action": int(indices[0]),
         }
+        try:
+            raw = self.simulator.step([intensity, position])
+        except BoutControlError as error:
+            observation = np.zeros(self.observation_space.shape, dtype=np.float32)
+            return observation, -1.0, False, True, {
+                **info, "error": str(error), "termination_reason": "simulator_error"
+            }
+        observation, amplitude = self._observation(raw)
+        reward = self._reward(amplitude, position, intensity)
+        self.steps += 1
+        finite = bool(np.isfinite(observation).all())
+        failed = not finite or amplitude >= 1000
+        terminated = failed
+        truncated = (self.steps >= self.max_steps or self.simulator.at_final_output) and not failed
+        info.update({
+            "amplitude": amplitude,
+            "shear_position": self.shear_position,
+            "termination_reason": termination_reason(finite, terminated, truncated),
+        })
         return observation, float(reward), terminated, truncated, info
 
     def close(self) -> None:

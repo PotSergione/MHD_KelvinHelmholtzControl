@@ -18,9 +18,13 @@ def test_process_handshake_and_steps(tmp_path: Path):
         initial = process.start()["field"]
         first = process.step(0.5)["field"]
         second = process.step([0.25])["field"]
+        assert not process.at_final_output
+        final = process.step(0.25)["field"]
+        assert process.at_final_output
     finally:
         process.close()
 
     np.testing.assert_array_equal(initial.ravel(), [0, 1, 2, 3])
     np.testing.assert_allclose(first.ravel(), [0.5, 1.5, 2.5, 3.5])
     np.testing.assert_allclose(second.ravel(), [0.75, 1.75, 2.75, 3.75])
+    np.testing.assert_allclose(final.ravel(), [1, 2, 3, 4])

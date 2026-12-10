@@ -112,10 +112,12 @@ private:
 
   std::unique_ptr<Laplacian> phiSolver;
   std::unique_ptr<Laplacian> AparSolver;
+  bool record_evaluation = false;
 
 protected:
   int init(bool UNUSED(restarting)) override {
     auto& options = Options::root();
+    record_evaluation = options["evaluation"]["record"].withDefault(false);
 
     Re  = options["mhd"]["Re"].withDefault(1000);
     Rem = options["mhd"]["Rem"].withDefault(100);
@@ -190,7 +192,8 @@ protected:
   }
 
   int outputMonitor(BoutReal simtime, int iter, int NOUT) override {
-    if (iter % 100 != 0) {
+    const bool final_sample = record_evaluation && iter + 1 == NOUT;
+    if (iter % 100 != 0 && !final_sample) {
       return 0;
     }
 
@@ -199,6 +202,13 @@ protected:
 
     dataSaver();
     MPI_Barrier(BoutComm::get());
+    if (final_sample) {
+      if (rank == 0) {
+        output.write("\nBOUT_CONTROL_READY step={} time={:.17g} final=1\n", iter, simtime);
+        std::cout.flush();
+      }
+      return 0;
+    }
     if (rank == 0) {
       std::cout << "\nOutput monitor, time = " << simtime
                 << ", step " << iter << " of " << NOUT << " INPUT\n";

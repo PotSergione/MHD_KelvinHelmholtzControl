@@ -7,6 +7,8 @@ from environment import InductionlessKHEnv
 from pid import PID
 from stable_baselines3 import PPO
 
+from bout_control.evaluation import checkpoint_path, evaluate_episode
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Evaluate an inductionless policy or PID")
@@ -15,31 +17,40 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model", type=Path)
     parser.add_argument("--pid", action="store_true")
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--runs-root", type=Path, default=Path("runs/inductionless"))
     args = parser.parse_args(argv)
     if (args.model is None) == (not args.pid):
         parser.error("select exactly one of --model or --pid")
 
-    env = InductionlessKHEnv(args.executable, args.input)
-    policy = PPO.load(args.model, env=env) if args.model else None
-    pid = PID(78.1466211936341, 0.5453177274230292, 7.3850984946705935)
-    observation, info = env.reset(seed=args.seed)
-    done = False
-    total_reward = 0.0
-    try:
-        while not done:
-            if policy is not None:
-                action, _ = policy.predict(observation, deterministic=True)
-            else:
-                action = pid.step(float(info["amplitude"]))
-            observation, reward, terminated, truncated, info = env.step(action)
-            total_reward += reward
-            done = terminated or truncated
-            print(
-                f"amplitude={info.get('amplitude', float('nan')):.8g} "
-                f"action={action} reward={reward:.8g}"
-            )
-    finally:
-        env.close()
+    env = InductionlessKHEnv(
+        args.executable, args.input, runs_root=args.runs_root, record_evaluation=True
+    )
+    model = checkpoint_path(args.model) if args.model else None
+    if model is not None:
+        policy = PPO.load(model, env=env)
+        controller = {"kind": "ppo", "deterministic": True}
+
+        def choose_action(observation, info):
+            return policy.predict(observation, deterministic=True)[0]
+
+    else:
+        gains = {"kp": 78.1466211936341, "ki": 0.5453177274230292, "kd": 7.3850984946705935}
+        pid = PID(**gains)
+        controller = {
+            "kind": "pid",
+            **gains,
+            "dt": pid.dt,
+            "integral_limit": pid.integral_limit,
+            "output_limits": [pid.minimum, pid.maximum],
+        }
+
+        def choose_action(observation, info):
+            return pid.step(float(info["amplitude"]))
+
+    total_reward = evaluate_episode(
+        env, choose_action, regime="inductionless", seed=args.seed, controller=controller,
+        source_directory=Path(__file__).resolve().parent, model=model,
+    )
     print(f"total_reward={total_reward:.8g}")
     return 0
 

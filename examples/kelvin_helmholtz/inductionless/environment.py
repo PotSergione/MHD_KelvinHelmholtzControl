@@ -7,6 +7,7 @@ import gymnasium as gym
 import numpy as np
 
 from bout_control import BoutProcess, ObservationSpec, prepare_run_directory, update_bout_options
+from bout_control.evaluation import SCALAR_OUTPUT_OPTIONS, termination_reason
 from bout_control.exceptions import BoutControlError
 
 
@@ -27,6 +28,7 @@ class InductionlessKHEnv(gym.Env):
         shear_position: float | None = None,
         timeout: float = 120.0,
         max_steps: int = 99,
+        record_evaluation: bool = False,
     ) -> None:
         super().__init__()
         self.executable = Path(executable)
@@ -38,12 +40,14 @@ class InductionlessKHEnv(gym.Env):
         self.requested_shear_position = shear_position
         self.timeout = timeout
         self.max_steps = max_steps
+        self.record_evaluation = record_evaluation
         self.observation_space = gym.spaces.Box(
             low=-100, high=100, shape=(1, 1, 99), dtype=np.float32
         )
         self.action_space = gym.spaces.Box(0.0, 1.0, shape=(1,), dtype=np.float32)
         self.simulator: BoutProcess | None = None
         self.run_directory: Path | None = None
+        self.run_parameters: dict[str, object] = {}
         self.probes_x = np.linspace(42 * grid[0] // 128, 86 * grid[0] // 128, 12).astype(int)
         self.probes_z = np.linspace(0, grid[1], 8, endpoint=False).astype(int)
         self.index = np.ix_(self.probes_x, self.probes_z)
@@ -75,17 +79,23 @@ class InductionlessKHEnv(gym.Env):
             else float(self.np_random.choice([0.4, 0.5, 0.6]))
         )
         phase = float(self.np_random.uniform(np.pi / 2, 3 * np.pi / 2))
+        initial_conditions = {
+            "delta": 0.05, "epsilon": 0.005, "phase": phase, "x0": shear_position, "va": 1.0
+        }
+        grid = {"nx": self.grid[0], "nz": self.grid[1]}
+        self.run_parameters = {
+            "grid": grid,
+            "Re": 1000,
+            "Re_m": None,
+            "N_max": 12.0,
+            "initial_conditions": initial_conditions,
+        }
         update_bout_options(
             self.run_directory / "BOUT.inp",
             {
-                "mesh": {"nx": self.grid[0], "nz": self.grid[1]},
-                "omega": {
-                    "delta": 0.05,
-                    "epsilon": 0.005,
-                    "phase": phase,
-                    "x0": shear_position,
-                    "va": 1.0,
-                },
+                "mesh": grid,
+                "omega": initial_conditions,
+                **(SCALAR_OUTPUT_OPTIONS if self.record_evaluation else {}),
             },
         )
         specs = [
@@ -116,18 +126,27 @@ class InductionlessKHEnv(gym.Env):
             raw = self.simulator.step(self.action)
         except BoutControlError as error:
             observation = np.zeros(self.observation_space.shape, dtype=np.float32)
-            return observation, -3.0, False, True, {"error": str(error)}
+            return observation, -3.0, False, True, {
+                "error": str(error),
+                "termination_reason": "simulator_error",
+                "intensity": float(self.action[0]),
+            }
         observation, amplitude = self._observation(raw)
         value = float(self.action[0])
         reward = -amplitude - 0.01 * value**2 - 0.01 * (value - self.previous_action) ** 2
         self.previous_action = value
         self.steps += 1
-        failed = not np.isfinite(observation).all() or amplitude >= 0.02
+        finite = bool(np.isfinite(observation).all())
+        failed = not finite or amplitude >= 0.02
         terminated = failed
-        truncated = self.steps >= self.max_steps and not failed
+        truncated = (self.steps >= self.max_steps or self.simulator.at_final_output) and not failed
         if failed:
             reward = -3.0
-        return observation, float(reward), terminated, truncated, {"amplitude": amplitude}
+        return observation, float(reward), terminated, truncated, {
+            "amplitude": amplitude,
+            "intensity": value,
+            "termination_reason": termination_reason(finite, terminated, truncated),
+        }
 
     def close(self) -> None:
         if self.simulator is not None:

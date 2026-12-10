@@ -19,7 +19,10 @@ def main() -> int:
         with temporary.open("wb") as stream:
             values.tofile(stream)
         temporary.replace(args.directory / "observation.bin")
-        print(f"BOUT_CONTROL_READY step={step} time={step / 10}", flush=True)
+        final = " final=1" if step == 3 else ""
+        print(f"BOUT_CONTROL_READY step={step} time={step / 10}{final}", flush=True)
+        if final:
+            return 0
         line = sys.stdin.readline()
         if not line:
             return 0

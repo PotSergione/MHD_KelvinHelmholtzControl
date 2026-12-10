@@ -79,6 +79,28 @@ The two paper cases are under `examples/kelvin_helmholtz/`:
 Each example contains its BOUT++ model, input file, Gymnasium environment, training and
 evaluation commands, and a case-specific README.
 
+### Evaluation records
+
+Each `evaluate.py` writes a unique `episode-*` directory under `runs/inductionless` or
+`runs/inductive`. Use `--runs-root` to choose a different parent directory. The evaluator
+prints the path as `run_directory=...`. Rebuild the simulator to pick up the evaluation
+output support.
+
+- `run.json` records the evaluation seed, controller and policy checksum, code and
+  BOUT++ versions, realised initial conditions, grid, and termination reason.
+- `BOUT.inp` is the exact input passed to the simulator, including episode overrides.
+- `trajectory.csv` starts with the initial observation. Each later row pairs the command
+  issued at `action_time` with the returned probe amplitude at `time`, using the BOUT++
+  monitor timestamps. A missing response after a simulator error leaves `time` blank.
+  When a run reaches the final solver output, that observation is included.
+- For inductionless evaluations, `applied_control.csv` records the applied amplitude at
+  each solver output, including intermediate ramp samples. `run.json` reports the sum
+  of squared amplitudes over those samples, with no time weighting.
+
+Evaluations disable NetCDF field histories and restart dumps. The two binary observation
+buffers are overwritten at each control point. The files above are sufficient to share
+the scalar results.
+
 ## Stability commands
 
 After installing the stability dependencies:

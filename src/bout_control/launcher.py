@@ -49,6 +49,7 @@ class BoutProcess:
         self.environment = dict(environment or {})
         self.extra_arguments = tuple(extra_arguments)
         self.process: subprocess.Popen[str] | None = None
+        self.last_ready_line: str | None = None
         self._lines: queue.Queue[str | None] = queue.Queue()
         self._tail: deque[str] = deque(maxlen=50)
         self._reader: threading.Thread | None = None
@@ -101,6 +102,7 @@ class BoutProcess:
         self._lines.put(None)
 
     def wait_until_ready(self) -> str:
+        self.last_ready_line = None
         while True:
             try:
                 line = self._lines.get(timeout=self.timeout)
@@ -115,7 +117,8 @@ class BoutProcess:
                     f"{self.output_tail}"
                 )
             if any(token in line for token in self.ready_tokens):
-                return line.rstrip()
+                self.last_ready_line = line.rstrip()
+                return self.last_ready_line
 
     def read_observations(self) -> dict[str, np.ndarray]:
         return {spec.name: spec.read(self.run_directory) for spec in self.observations}
@@ -132,9 +135,14 @@ class BoutProcess:
             ) from error
 
     def step(self, action: float | Iterable[float] | np.ndarray) -> dict[str, np.ndarray]:
+        self.last_ready_line = None
         self.send_action(action)
         self.wait_until_ready()
         return self.read_observations()
+
+    @property
+    def at_final_output(self) -> bool:
+        return self.last_ready_line is not None and self.last_ready_line.endswith(" final=1")
 
     @property
     def output_tail(self) -> str:
