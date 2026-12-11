@@ -15,12 +15,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model", required=True, type=Path)
     parser.add_argument("--input", type=Path, default=Path(__file__).with_name("BOUT.inp"))
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--grid", type=int, nargs=2, metavar=("NX", "NZ"))
     parser.add_argument("--shear-position", type=float, choices=[0.4, 0.5, 0.6])
     parser.add_argument("--runs-root", type=Path, default=Path("runs/inductive"))
     args = parser.parse_args(argv)
     env = InductiveKHEnv(
         args.executable, args.input, shear_position=args.shear_position,
         runs_root=args.runs_root, record_evaluation=True,
+        **({"grid": tuple(args.grid)} if args.grid else {}),
     )
     model = checkpoint_path(args.model)
     policy = PPO.load(model, env=env)

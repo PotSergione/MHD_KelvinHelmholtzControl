@@ -79,6 +79,18 @@ The two paper cases are under `examples/kelvin_helmholtz/`:
 Each example contains its BOUT++ model, input file, Gymnasium environment, training and
 evaluation commands, and a case-specific README.
 
+After building both examples and activating the RL environment, run these launchers from
+the repository root:
+
+- `./launch_kh.sh` trains three seeds per regime and evaluates each checkpoint on 30 cases.
+- `./test_inductionless_512.sh "$campaign/inductionless/seed-101/model/ppo_inductionless.zip"`
+  compares seed 101 with PID on 30 matched cases at 512 × 256 and generates Figure 2.
+  Set `campaign` to the directory printed by the first launcher, or supply the path to
+  an existing checkpoint.
+
+The [campaign guide](examples/kelvin_helmholtz/README.md) describes the grids, initial
+conditions, output files and figure statistics.
+
 ### Evaluation records
 
 Each `evaluate.py` writes a unique `episode-*` directory under `runs/inductionless` or

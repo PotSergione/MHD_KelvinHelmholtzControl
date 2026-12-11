@@ -1,5 +1,6 @@
 #include <bout/derivs.hxx>         // To use DDZ()
 #include <bout/boutcomm.hxx>
+#include <bout/coordinates.hxx>
 #include <bout/invert_laplace.hxx> // Laplacian inversion
 #include <bout/physicsmodel.hxx>   // Commonly used BOUT++ components
 #include <bout/monitor.hxx>
@@ -13,6 +14,7 @@
 #include <fstream>
 #include <iomanip>
 #include <limits>
+#include <cmath>
 
 #include <cstdlib>
 #include <filesystem>
@@ -121,6 +123,7 @@ private:
     std::unique_ptr<Laplacian> phiSolver;
     std::ofstream control_trace;
     bool record_evaluation = false;
+    bool record_lorentz = false;
 
 protected:
   int init(bool UNUSED(restarting)) {
@@ -135,10 +138,12 @@ protected:
     auto& options = Options::root();
 
     record_evaluation = options["evaluation"]["record"].withDefault(false);
+    record_lorentz = record_evaluation && options["evaluation"]["record_lorentz"].withDefault(false);
     if (record_evaluation && BoutComm::rank() == 0) {
       control_trace.exceptions(std::ios::failbit | std::ios::badbit);
       control_trace.open(output_dir + "/applied_control.csv");
-      control_trace << "output_step,time,applied_amplitude\n"
+      control_trace << "output_step,time,applied_amplitude"
+                    << (record_lorentz ? ",interaction_parameter,curl_j_cross_b_l2" : "") << '\n'
                     << std::setprecision(std::numeric_limits<BoutReal>::max_digits10);
     }
 
@@ -221,9 +226,23 @@ protected:
   }
 
   int outputMonitor(BoutReal simtime, int iter, int NOUT) {
+      double global_squared_norm = 0.0;
+      if (record_lorentz) {
+          // Cartesian x-z area integral over owned physical cells, excluding guard cells.
+          const auto* coords = mesh->getCoordinates();
+          double local = 0.0;
+          for (const auto& i : curlJB.getRegion("RGN_NOBNDRY")) {
+              local += SQ(curlJB[i]) * coords->dx[i] * coords->dz[i];
+          }
+          MPI_Reduce(&local, &global_squared_norm, 1, MPI_DOUBLE, MPI_SUM, 0, BoutComm::get());
+      }
       if (control_trace.is_open()) {
           const BoutReal applied_amplitude = m * simtime + q;
-          control_trace << iter << ',' << simtime << ',' << applied_amplitude << std::endl;
+          control_trace << iter << ',' << simtime << ',' << applied_amplitude;
+          if (record_lorentz) {
+              control_trace << ',' << N * SQ(applied_amplitude) << ',' << std::sqrt(global_squared_norm);
+          }
+          control_trace << std::endl;
       }
       const bool final_sample = record_evaluation && iter + 1 == NOUT;
       if (iter % 10 != 0 && !final_sample) return 0;

@@ -5,6 +5,7 @@ dependencies:
   - python>=3.10
   - numpy>=1.24
   - pytorch>=2.5
+  - tensorboard
   - pip
   - pip:
       - gymnasium>=1.0

@@ -16,6 +16,7 @@ rl = [
   "gymnasium>=1.0",
   "stable-baselines3>=2.6",
   "torch>=2.5",
+  "tensorboard",
 ]
 stability = [
   "dedalus>=3",

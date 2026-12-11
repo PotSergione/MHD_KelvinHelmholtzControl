@@ -11,6 +11,16 @@ from bout_control.evaluation import SCALAR_OUTPUT_OPTIONS, termination_reason
 from bout_control.exceptions import BoutControlError
 
 
+def sample_paper_perturbation(
+    rng: np.random.Generator, shear_position: float | None = None
+) -> tuple[float, float, float]:
+    epsilon = float(rng.uniform(0.001, 0.01))
+    if shear_position is None:
+        shear_position = float(rng.uniform(0.4, 0.6))
+    phase = float(rng.uniform(np.pi / 2, 3 * np.pi / 2))
+    return epsilon, shear_position, phase
+
+
 class InductionlessKHEnv(gym.Env):
     """Gymnasium environment for the paper's inductionless KH control problem."""
 
@@ -26,6 +36,7 @@ class InductionlessKHEnv(gym.Env):
         mpiexec: str | None = None,
         grid: tuple[int, int] = (128, 64),
         shear_position: float | None = None,
+        paper_initial_conditions: bool = False,
         timeout: float = 120.0,
         max_steps: int = 99,
         record_evaluation: bool = False,
@@ -38,6 +49,7 @@ class InductionlessKHEnv(gym.Env):
         self.mpiexec = mpiexec
         self.grid = grid
         self.requested_shear_position = shear_position
+        self.paper_initial_conditions = paper_initial_conditions
         self.timeout = timeout
         self.max_steps = max_steps
         self.record_evaluation = record_evaluation
@@ -73,14 +85,16 @@ class InductionlessKHEnv(gym.Env):
         super().reset(seed=seed)
         self.close()
         self.run_directory = prepare_run_directory(self.input_file, self.runs_root, "episode")
-        shear_position = (
-            self.requested_shear_position
-            if self.requested_shear_position is not None
-            else float(self.np_random.choice([0.4, 0.5, 0.6]))
-        )
-        phase = float(self.np_random.uniform(np.pi / 2, 3 * np.pi / 2))
+        shear_position = self.requested_shear_position
+        if self.paper_initial_conditions:
+            epsilon, shear_position, phase = sample_paper_perturbation(self.np_random, shear_position)
+        else:
+            epsilon = 0.005
+            if shear_position is None:
+                shear_position = float(self.np_random.choice([0.4, 0.5, 0.6]))
+            phase = float(self.np_random.uniform(np.pi / 2, 3 * np.pi / 2))
         initial_conditions = {
-            "delta": 0.05, "epsilon": 0.005, "phase": phase, "x0": shear_position, "va": 1.0
+            "delta": 0.05, "epsilon": epsilon, "phase": phase, "x0": shear_position, "va": 1.0
         }
         grid = {"nx": self.grid[0], "nz": self.grid[1]}
         self.run_parameters = {
