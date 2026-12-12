@@ -14,6 +14,11 @@ Checkpoints, trajectories and figures are generated locally under the Git-ignore
 `runs/` directory. See the [paper-to-code map](docs/paper-code-map.md) for the
 implementation of each part of the study.
 
+![Inductive Kelvin–Helmholtz simulation with the current-injection intensity plotted over time](docs/media/inductive-control.gif)
+
+In this inductive run, the policy applies current early and then switches it off.
+The lower panel shows the injection intensity as the fields evolve above.
+
 ## Reproduce the control experiments
 
 ### 1. Install the dependencies and build the models
