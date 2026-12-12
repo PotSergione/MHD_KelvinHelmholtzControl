@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "Please cite the associated paper when using this software."
-title: "BOUT-Control"
+title: "MHD_KelvinHelmholtzControl"
 type: software
 authors:
   - name: "Authors of the associated paper"
