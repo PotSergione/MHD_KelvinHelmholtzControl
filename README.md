@@ -55,10 +55,10 @@ Each shear-layer position (0.4, 0.5 and 0.6) has ten phase draws. The training s
 vary both network initialisation and training randomness, including the draws of
 training conditions. The test conditions are matched across seeds.
 
-| Regime | Training grid | Evaluation grid | Training steps per policy |
+| Regime | Training grid | Evaluation grids | Training steps per policy |
 | --- | --- | --- | ---: |
-| Inductionless | 128 × 64 | 192 × 96 | 100,000 |
-| Inductive | 256 × 128 | 512 × 256 | 70,000 |
+| Inductionless | 128 × 64 | 192 × 96 (three seeds)<br>**512 × 256** (paper’s seed-101 PPO–PID comparison, step 3) | 100,000 |
+| Inductive | 256 × 128 | 512 × 256 (three seeds) | 70,000 |
 
 In the inductive fine-grid evaluation at magnetic Reynolds number 100, all three
 policies placed the active current at the shear layer and switched it off after four
@@ -77,7 +77,8 @@ campaign=runs/kh-REPLACE-WITH-YOUR-RUN
 ./test_inductionless_512.sh "$campaign/inductionless/seed-101/model/ppo_inductionless.zip"
 ```
 
-This launcher evaluates PPO and the tuned PID controller on a **512 × 256** grid.
+This launcher runs the comparison at the **512 × 256** resolution used in Figure 2.
+To evaluate only PPO at this resolution, append `--ppo-only` to the command above.
 It draws 30 initial conditions with ε in [0.001, 0.01], shear position in [0.4, 0.6]
 and phase in [π/2, 3π/2], and checks that both controllers receive identical inputs
 within each pair. Both controllers kept the perturbation below 0.02 in all 30 cases.
